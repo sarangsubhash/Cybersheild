@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Website Security Checker{% endblock %}
+{% block page_title %}Website Security Checker{% endblock %}
+{% block page_subtitle %}Inspect HTTP status, HTTPS usage, and security headers using Python Requests{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-12 col-xl-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-globe2 text-info"></i> Analyze Website Headers</h2>
+      </div>
+      <form method="POST" action="{{ url_for('website_check') }}" data-loading-text="Checking headers...">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="mb-3">
+          <label class="form-label" for="target_url">Target Website URL</label>
+          <input type="text" class="form-control mono" id="target_url" name="target_url" placeholder="https://example.com" value="{{ latest_result.target_url if latest_result else '' }}" required />
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <button type="button" class="btn btn-outline-cyber btn-sm py-0 px-2" data-fill-input="target_url" data-fill-value="http://127.0.0.1:5000/login">http://127.0.0.1:5000/login</button>
+            <button type="button" class="btn btn-outline-cyber btn-sm py-0 px-2" data-fill-input="target_url" data-fill-value="https://example.com">https://example.com</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-cyber w-100">
+          <i class="bi bi-shield-check me-1"></i> Run Website Security Check
+        </button>
+      </form>
+
+      <div class="mt-4 pt-3 border-top border-secondary-subtle">
+        <div class="small fw-semibold text-secondary-soft mb-2">Security Headers Evaluated</div>
+        <ul class="list-unstyled small text-muted-soft mb-0">
+          <li><i class="bi bi-check2-circle text-info me-1"></i> Strict-Transport-Security (HSTS)</li>
+          <li><i class="bi bi-check2-circle text-info me-1"></i> Content-Security-Policy (CSP)</li>
+          <li><i class="bi bi-check2-circle text-info me-1"></i> X-Content-Type-Options &amp; X-Frame-Options</li>
+          <li><i class="bi bi-check2-circle text-info me-1"></i> Referrer-Policy &amp; Permissions-Policy</li>
+          <li><i class="bi bi-check2-circle text-info me-1"></i> Cross-Origin Opener / Resource Policies</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="col-12 col-xl-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-clipboard2-check text-info"></i> Inspection Result</h2>
+        {% if latest_result %}
+          <span class="badge badge-risk-{{ latest_result.risk_level|lower }}">Risk: {{ latest_result.risk_level }}</span>
+        {% endif %}
+      </div>
+
+      {% if latest_result %}
+        {% if latest_result.error_message %}
+          <div class="alert alert-warning alert-cyber py-2 mb-3">
+            <strong>Request Error:</strong> {{ latest_result.error_message }}
+          </div>
+        {% else %}
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 rounded bg-dark border border-secondary-subtle mb-3">
+            <div class="d-flex align-items-center gap-3">
+              <div class="score-badge grade-{{ latest_result.grade }}">{{ latest_result.grade }}</div>
+              <div>
+                <div class="fw-bold text-white fs-5">{{ latest_result.score }} / 100 Security Score</div>
+                <div class="mono text-secondary-soft text-truncate" style="max-width: 340px;">{{ latest_result.final_url }}</div>
+                <div class="small mt-1">
+                  <span class="badge {% if latest_result.is_https %}badge-status-success{% else %}badge-status-failed{% endif %} me-1">
+                    {% if latest_result.is_https %}HTTPS Enabled{% else %}Insecure HTTP{% endif %}
+                  </span>
+                  <span class="badge bg-secondary-subtle text-secondary-emphasis me-1">HTTP {{ latest_result.status_code }}</span>
+                  <span class="badge bg-dark border border-secondary-subtle">{{ latest_result.response_time_ms }} ms</span>
+                  {% if latest_result.server_header %}
+                    <span class="badge bg-dark border border-secondary-subtle ms-1">Server: {{ latest_result.server_header }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-cyber table-sm table-hover">
+              <thead>
+                <tr><th>Header</th><th>Status</th><th>Severity</th><th>Value / Purpose</th></tr>
+              </thead>
+              <tbody>
+                {% for name, info in latest_result.headers.items() %}
+                  <tr>
+                    <td class="mono text-white">{{ name }}</td>
+                    <td>
+                      {% if info.present %}
+                        <span class="badge badge-status-success"><i class="bi bi-check-lg"></i> Present</span>
+                      {% else %}
+                        <span class="badge badge-status-failed"><i class="bi bi-x-lg"></i> Missing</span>
+                      {% endif %}
+                    </td>
+                    <td><span class="badge badge-risk-{{ info.severity|lower }}">{{ info.severity }}</span></td>
+                    <td class="small text-secondary-soft" style="max-width: 240px;">
+                      {% if info.present %}
+                        <span class="mono text-info">{{ info.value }}</span>
+                      {% else %}
+                        {{ info.description }}
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="text-center text-muted-soft py-5">
+          <i class="bi bi-globe2 fs-1 d-block mb-2 opacity-50"></i>
+          Enter a website URL to analyze HTTPS enforcement, HTTP response status, and protective security headers.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Check History -->
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-clock-history text-info"></i> Website Check History</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-cyber table-hover">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Target URL</th>
+          <th>Status</th>
+          <th>HTTPS</th>
+          <th>Missing Headers</th>
+          <th>Score / Grade</th>
+          <th>Risk</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in history %}
+          <tr>
+            <td class="mono text-secondary-soft">{{ c.timestamp }}</td>
+            <td class="mono text-white text-truncate" style="max-width: 260px;" title="{{ c.target_url }}">{{ c.target_url }}</td>
+            <td class="mono">{{ c.status_code or 'ERR' }}</td>
+            <td>
+              {% if c.is_https %}
+                <span class="badge badge-status-success">Yes</span>
+              {% else %}
+                <span class="badge badge-status-failed">No</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if c.error_message %}
+                <span class="text-warning small">{{ c.error_message|truncate(45) }}</span>
+              {% else %}
+                {{ c.missing_headers|length }} missing
+              {% endif %}
+            </td>
+            <td><span class="fw-bold grade-{{ c.grade }}">{{ c.grade }}</span> <span class="text-muted-soft">({{ c.score }}/100)</span></td>
+            <td><span class="badge badge-risk-{{ c.risk_level|lower }}">{{ c.risk_level }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted-soft py-4">No website checks performed yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

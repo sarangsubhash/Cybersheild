@@ -1,0 +1,13 @@
+timestamp,source,ip_address,username,event_type,status_code,severity,message
+2026-12-22 08:15:02,web_gateway,192.168.1.18,alice,AUTH_SUCCESS,200,INFO,User alice authenticated successfully
+2026-12-22 08:19:44,web_gateway,203.0.113.90,admin,AUTH_FAILURE,401,MEDIUM,Invalid password attempt for admin
+2026-12-22 08:19:47,web_gateway,203.0.113.90,admin,AUTH_FAILURE,401,MEDIUM,Invalid password attempt for admin
+2026-12-22 08:19:50,web_gateway,203.0.113.90,admin,AUTH_FAILURE,401,MEDIUM,Invalid password attempt for admin
+2026-12-22 08:20:03,firewall,203.0.113.90,,PORT_PROBE,403,HIGH,Repeated SYN probe detected on port 22 and 445
+2026-12-22 09:05:11,web_gateway,198.51.100.12,,SQLI_PATTERN,403,HIGH,Blocked suspicious SQLi payload on /login?user=' OR '1'='1
+2026-12-22 09:05:19,web_gateway,198.51.100.12,,XSS_PATTERN,403,HIGH,Blocked reflected script payload on /search
+2026-12-22 09:12:30,web_gateway,192.168.1.25,bob,HTTP_ACCESS,200,INFO,Viewed security dashboard
+2026-12-22 10:01:05,ids_sensor,192.0.2.55,,RATE_LIMIT,429,MEDIUM,Excessive requests exceeding 120 req/min
+2026-12-22 10:02:14,ssh_daemon,192.0.2.55,root,SSH_FAILURE,401,MEDIUM,Failed SSH login for root
+2026-12-22 10:02:19,ssh_daemon,192.0.2.55,ubuntu,SSH_FAILURE,401,MEDIUM,Failed SSH login for ubuntu
+2026-12-22 10:45:00,system,127.0.0.1,admin,REPORT_EXPORT,200,INFO,Exported daily security CSV report

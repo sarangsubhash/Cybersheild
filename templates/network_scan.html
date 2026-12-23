@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Network Security Scanner{% endblock %}
+{% block page_title %}Network Security Scanner{% endblock %}
+{% block page_subtitle %}Socket-based host availability &amp; open port checks for authorized systems only{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning alert-cyber d-flex align-items-center gap-2 mb-4 py-2 px-3">
+  <i class="bi bi-exclamation-shield-fill fs-5"></i>
+  <div>
+    <strong>Authorized Use Only:</strong> Scan only localhost, lab machines, or networks you own or have explicit written permission to test. Scans are capped at {{ max_ports }} TCP ports per run.
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Scanner Form -->
+  <div class="col-12 col-xl-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-radar text-info"></i> Start Authorized Port Scan</h2>
+      </div>
+      <form method="POST" action="{{ url_for('network_scan') }}" data-loading-text="Scanning ports...">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="mb-3">
+          <label class="form-label" for="target_host">Authorized Hostname or IP</label>
+          <input type="text" class="form-control mono" id="target_host" name="target_host" placeholder="127.0.0.1" value="{{ latest_result.target_host if latest_result else '' }}" required />
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <button type="button" class="btn btn-outline-cyber btn-sm py-0 px-2" data-fill-input="target_host" data-fill-value="127.0.0.1">127.0.0.1</button>
+            <button type="button" class="btn btn-outline-cyber btn-sm py-0 px-2" data-fill-input="target_host" data-fill-value="localhost">localhost</button>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="portPresetSelect">Port Preset</label>
+          <select class="form-select" id="portPresetSelect" name="preset">
+            <option value="common" data-ports="21,22,23,80,443,3306,3389,5000,8080">Common Services ({{ presets.common|length }} ports)</option>
+            <option value="web" data-ports="80,443,3000,5000,8000,8080,8443">Web Servers ({{ presets.web|length }} ports)</option>
+            <option value="database" data-ports="1433,1521,3306,5432,6379,27017">Databases ({{ presets.database|length }} ports)</option>
+            <option value="remote_admin" data-ports="21,22,23,135,139,445,3389,5900">Remote Admin ({{ presets.remote_admin|length }} ports)</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="customPortsInput">Custom Ports (optional override)</label>
+          <input type="text" class="form-control mono" id="customPortsInput" name="ports" placeholder="e.g. 22, 80, 443, 5000, 8000-8010" />
+          <div class="form-text text-muted-soft" style="font-size: 0.74rem;">Comma-separated ports or ranges (max {{ max_ports }} ports).</div>
+        </div>
+
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="authorizedCheck" name="authorized" required />
+          <label class="form-check-label small text-secondary-soft" for="authorizedCheck">
+            I confirm that I own or have explicit authorization to scan this target host.
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-cyber w-100">
+          <i class="bi bi-broadcast me-1"></i> Run Socket Port Scan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live Scan Output -->
+  <div class="col-12 col-xl-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-terminal text-info"></i> Latest Scan Results</h2>
+        {% if latest_result %}
+          <span class="badge badge-risk-{{ latest_result.risk_level|lower }}">Risk: {{ latest_result.risk_level }}</span>
+        {% endif %}
+      </div>
+
+      {% if latest_result %}
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-dark border border-secondary-subtle">
+              <div class="text-muted-soft" style="font-size: 0.7rem;">TARGET</div>
+              <div class="mono text-white text-truncate">{{ latest_result.target_host }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-dark border border-secondary-subtle">
+              <div class="text-muted-soft" style="font-size: 0.7rem;">RESOLVED IP</div>
+              <div class="mono text-info">{{ latest_result.resolved_ip or 'N/A' }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-dark border border-secondary-subtle">
+              <div class="text-muted-soft" style="font-size: 0.7rem;">STATUS</div>
+              <div class="fw-semibold {% if latest_result.host_status == 'OFFLINE' %}text-danger{% else %}text-success{% endif %}">{{ latest_result.host_status }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-dark border border-secondary-subtle">
+              <div class="text-muted-soft" style="font-size: 0.7rem;">DURATION</div>
+              <div class="mono text-white">{{ latest_result.scan_duration_ms }} ms</div>
+            </div>
+          </div>
+        </div>
+
+        {% if latest_result.error_message %}
+          <div class="alert alert-warning alert-cyber py-2">{{ latest_result.error_message }}</div>
+        {% endif %}
+
+        <div class="table-responsive">
+          <table class="table table-cyber table-hover">
+            <thead>
+              <tr><th>Port</th><th>Service</th><th>Risk</th><th>Banner / Hint</th></tr>
+            </thead>
+            <tbody>
+              {% for p in latest_result.open_ports %}
+                <tr>
+                  <td class="mono fw-bold text-info">{{ p.port }}/tcp</td>
+                  <td>{{ p.service }}</td>
+                  <td><span class="badge badge-risk-{{ p.risk|lower }}">{{ p.risk }}</span></td>
+                  <td class="mono text-secondary-soft">{{ p.banner or 'No banner returned' }}</td>
+                </tr>
+              {% else %}
+                <tr><td colspan="4" class="text-center text-muted-soft py-4">No open TCP ports detected in the selected range.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center text-muted-soft py-5">
+          <i class="bi bi-radar fs-1 d-block mb-2 opacity-50"></i>
+          Enter an authorized host (try <span class="mono text-info">127.0.0.1</span> with the <strong>Web Servers</strong> preset to detect CyberShield on port 5000) and launch a scan.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Scan History -->
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-clock-history text-info"></i> Scan History</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-cyber table-hover">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Target Host</th>
+          <th>Resolved IP</th>
+          <th>Status</th>
+          <th>Open Ports</th>
+          <th>Duration</th>
+          <th>Risk</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in history %}
+          <tr>
+            <td class="mono text-secondary-soft">{{ s.timestamp }}</td>
+            <td class="mono text-white">{{ s.target_host }}</td>
+            <td class="mono text-info">{{ s.resolved_ip or '—' }}</td>
+            <td><span class="badge badge-status-{{ s.host_status if s.host_status in ['ONLINE', 'OFFLINE'] else 'Investigating' }}">{{ s.host_status }}</span></td>
+            <td>
+              {% if s.open_ports %}
+                {% for p in s.open_ports %}
+                  <span class="badge bg-dark border border-secondary-subtle mono me-1 mb-1">{{ p.port }}/{{ p.service }}</span>
+                {% endfor %}
+              {% else %}
+                <span class="text-muted-soft">0 / {{ s.ports_count }}</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ s.scan_duration_ms }} ms</td>
+            <td><span class="badge badge-risk-{{ s.risk_level|lower }}">{{ s.risk_level }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted-soft py-4">No scan history recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+{% block page_subtitle %}Real-time security statistics, alerts, and Matplotlib visualizations{% endblock %}
+
+{% block content %}
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="kpi-card" style="--kpi-accent: #22c55e;">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Successful Logins</div>
+          <div class="kpi-value">{{ login_summary.success_count }}</div>
+          <div class="kpi-meta">{{ login_summary.total }} total attempts tracked</div>
+        </div>
+        <div class="kpi-icon"><i class="bi bi-shield-check"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="kpi-card" style="--kpi-accent: #ef4444;">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Failed Login Attempts</div>
+          <div class="kpi-value">{{ login_summary.failed_count }}</div>
+          <div class="kpi-meta">{{ login_summary.fail_rate }}% failure rate · {{ login_summary.unique_ips }} IPs</div>
+        </div>
+        <div class="kpi-icon"><i class="bi bi-shield-x"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="kpi-card" style="--kpi-accent: #f59e0b;">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Active Threat Alerts</div>
+          <div class="kpi-value">{{ threat_summary.active_count }}</div>
+          <div class="kpi-meta">{{ threat_summary.high_active }} High · {{ threat_summary.medium_active }} Med · {{ threat_summary.low_active }} Low</div>
+        </div>
+        <div class="kpi-icon"><i class="bi bi-exclamation-octagon"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="kpi-card" style="--kpi-accent: #38bdf8;">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Security Posture</div>
+          <div class="kpi-value">{{ posture_score }}<span class="fs-6 text-secondary-soft">/100</span></div>
+          <div class="kpi-meta">{{ log_summary.total_records }} log records analyzed</div>
+        </div>
+        <div class="kpi-icon"><i class="bi bi-activity"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Action Bar -->
+<div class="cyber-card mb-4 py-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2 text-secondary-soft small">
+      <i class="bi bi-lightning-charge-fill text-info"></i>
+      <span>Quick Security Actions:</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="POST" action="{{ url_for('threats') }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="run_detection" />
+        <button type="submit" class="btn btn-cyber btn-sm"><i class="bi bi-cpu me-1"></i> Run Threat Detection</button>
+      </form>
+      <a href="{{ url_for('network_scan') }}" class="btn btn-outline-cyber btn-sm"><i class="bi bi-radar me-1"></i> Network Scan</a>
+      <a href="{{ url_for('website_check') }}" class="btn btn-outline-cyber btn-sm"><i class="bi bi-globe2 me-1"></i> Check Website</a>
+      <a href="{{ url_for('logs') }}" class="btn btn-outline-cyber btn-sm"><i class="bi bi-upload me-1"></i> Analyze Logs</a>
+      <a href="{{ url_for('export_report', report_type='executive') }}" class="btn btn-outline-cyber btn-sm"><i class="bi bi-download me-1"></i> Export CSV</a>
+    </div>
+  </div>
+</div>
+
+<!-- Matplotlib Charts Row 1 -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-bar-chart-line text-info"></i> 7-Day Login Activity (Success vs Failed)</h2>
+        <span class="badge bg-secondary-subtle text-secondary-emphasis">Matplotlib</span>
+      </div>
+      <img src="data:image/png;base64,{{ charts.login_trend }}" alt="Login Trend Chart" class="chart-img" />
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-pie-chart text-warning"></i> Alert Risk Distribution</h2>
+        <span class="badge bg-secondary-subtle text-secondary-emphasis">Matplotlib</span>
+      </div>
+      <img src="data:image/png;base64,{{ charts.risk_donut }}" alt="Risk Distribution Donut Chart" class="chart-img" />
+    </div>
+  </div>
+</div>
+
+<!-- Matplotlib Charts Row 2 -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-geo-alt text-danger"></i> Top IPs by Failed Login Attempts</h2>
+        <a href="{{ url_for('logins') }}" class="small text-info text-decoration-none">View all <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <img src="data:image/png;base64,{{ charts.top_ips }}" alt="Top Failed Login IPs" class="chart-img" />
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-journal-code text-primary"></i> Security Log Severity Breakdown</h2>
+        <a href="{{ url_for('logs') }}" class="small text-info text-decoration-none">Analyze <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <img src="data:image/png;base64,{{ charts.log_severity }}" alt="Log Severity Breakdown" class="chart-img" />
+    </div>
+  </div>
+</div>
+
+<!-- Recent Alerts & Activity Snapshots -->
+<div class="row g-3">
+  <div class="col-12 col-xl-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-exclamation-triangle text-danger"></i> Recent Security Alerts</h2>
+        <a href="{{ url_for('threats') }}" class="small text-info text-decoration-none">Manage Alerts <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-cyber table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Risk</th>
+              <th>Rule / Category</th>
+              <th>Target / IP</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alert in recent_alerts %}
+              <tr>
+                <td><span class="badge badge-risk-{{ alert.risk_level|lower }}">{{ alert.risk_level }}</span></td>
+                <td>
+                  <div class="fw-semibold text-white">{{ alert.rule_name }}</div>
+                  <div class="text-muted-soft" style="font-size: 0.75rem;">{{ alert.category }} · {{ alert.updated_at }}</div>
+                </td>
+                <td class="mono">{{ alert.ip_or_target }}</td>
+                <td><span class="badge badge-status-{{ alert.status }}">{{ alert.status }}</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-center text-muted-soft py-4">No alerts detected yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="cyber-card mb-3">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-radar text-info"></i> Recent Network Scans</h2>
+        <a href="{{ url_for('network_scan') }}" class="small text-info text-decoration-none">Scan <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-cyber table-sm">
+          <thead>
+            <tr><th>Host</th><th>Open Ports</th><th>Risk</th></tr>
+          </thead>
+          <tbody>
+            {% for s in recent_scans %}
+              <tr>
+                <td>
+                  <div class="mono">{{ s.target_host }}</div>
+                  <div class="text-muted-soft" style="font-size: 0.72rem;">{{ s.resolved_ip }}</div>
+                </td>
+                <td>{{ s.open_ports|length }} / {{ s.ports_count }}</td>
+                <td><span class="badge badge-risk-{{ s.risk_level|lower }}">{{ s.risk_level }}</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="text-center text-muted-soft py-3">No scans performed yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-globe2 text-info"></i> Recent Website Checks</h2>
+        <a href="{{ url_for('website_check') }}" class="small text-info text-decoration-none">Check <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-cyber table-sm">
+          <thead>
+            <tr><th>URL</th><th>HTTPS</th><th>Grade</th></tr>
+          </thead>
+          <tbody>
+            {% for c in recent_checks %}
+              <tr>
+                <td class="mono text-truncate" style="max-width: 190px;" title="{{ c.target_url }}">{{ c.target_url }}</td>
+                <td>
+                  {% if c.is_https %}
+                    <span class="badge badge-status-success">Yes</span>
+                  {% else %}
+                    <span class="badge badge-status-failed">No</span>
+                  {% endif %}
+                </td>
+                <td><span class="fw-bold grade-{{ c.grade }}">{{ c.grade }}</span> <span class="text-muted-soft">({{ c.score }})</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="text-center text-muted-soft py-3">No websites checked yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

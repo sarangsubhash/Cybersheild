@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Report Generation{% endblock %}
+{% block page_title %}Report Generation &amp; CSV Export{% endblock %}
+{% block page_subtitle %}Generate downloadable CSV security reports and printable executive summaries{% endblock %}
+
+{% block content %}
+<!-- Executive Snapshot Banner -->
+<div class="cyber-card mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <div class="text-muted-soft small text-uppercase fw-semibold">Executive Posture Snapshot</div>
+      <div class="h4 fw-bold text-white mb-1">
+        Overall Security Posture: <span class="{% if report_data.posture_score >= 80 %}text-success{% elif report_data.posture_score >= 55 %}text-warning{% else %}text-danger{% endif %}">{{ report_data.posture_score }}/100</span>
+      </div>
+      <div class="small text-secondary-soft">
+        Generated at {{ report_data.generated_at }} · {{ report_data.alert_counts.high }} High, {{ report_data.alert_counts.medium }} Medium, {{ report_data.alert_counts.low }} Low active alerts
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('print_report') }}" target="_blank" class="btn btn-outline-cyber">
+        <i class="bi bi-printer me-1"></i> Printable Executive Report
+      </a>
+      <a href="{{ url_for('export_report', report_type='executive') }}" class="btn btn-cyber">
+        <i class="bi bi-filetype-csv me-1"></i> Download Executive CSV
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Export Cards Grid -->
+<div class="row g-3 mb-4">
+  {% for key, meta in report_types.items() %}
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="cyber-card h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <h2 class="cyber-card-title">
+              {% if key == 'executive' %}<i class="bi bi-file-earmark-bar-graph text-info"></i>
+              {% elif key == 'logins' %}<i class="bi bi-person-lock text-success"></i>
+              {% elif key == 'logs' %}<i class="bi bi-journal-text text-primary"></i>
+              {% elif key == 'threats' %}<i class="bi bi-exclamation-triangle text-danger"></i>
+              {% elif key == 'network' %}<i class="bi bi-radar text-warning"></i>
+              {% else %}<i class="bi bi-globe2 text-info"></i>{% endif %}
+              {{ meta.title }}
+            </h2>
+            {% if key in report_data.counts %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ report_data.counts[key] }} rows</span>
+            {% endif %}
+          </div>
+          <p class="small text-secondary-soft mb-3">{{ meta.description }}</p>
+        </div>
+        <a href="{{ url_for('export_report', report_type=key) }}" class="btn btn-outline-cyber btn-sm w-100">
+          <i class="bi bi-download me-1"></i> Export CSV
+        </a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Preview Table: Active & Recent Alerts -->
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-eye text-info"></i> Preview: Top Security Findings</h2>
+    <input type="text" class="form-control form-control-sm" style="width: 210px;" placeholder="Filter preview..." data-table-filter="#reportPreviewTable" />
+  </div>
+  <div class="table-responsive">
+    <table class="table table-cyber table-hover" id="reportPreviewTable">
+      <thead>
+        <tr>
+          <th>Risk</th>
+          <th>Category</th>
+          <th>Rule / Finding</th>
+          <th>Target / IP</th>
+          <th>Status</th>
+          <th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in report_data.alerts %}
+          <tr>
+            <td><span class="badge badge-risk-{{ a.risk_level|lower }}">{{ a.risk_level }}</span></td>
+            <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ a.category }}</span></td>
+            <td>
+              <div class="fw-semibold text-white">{{ a.rule_name }}</div>
+              <div class="small text-secondary-soft">{{ a.description }}</div>
+            </td>
+            <td class="mono">{{ a.ip_or_target }}</td>
+            <td><span class="badge badge-status-{{ a.status }}">{{ a.status }}</span></td>
+            <td class="mono text-secondary-soft">{{ a.updated_at }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted-soft py-4">No findings available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

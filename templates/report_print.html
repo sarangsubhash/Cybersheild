@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberShield Executive Security Report</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background: #f8fafc; color: #0f172a; font-family: "Segoe UI", system-ui, sans-serif; }
+    .report-sheet { max-width: 980px; margin: 24px auto; background: #fff; padding: 36px; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .report-header { border-bottom: 3px solid #0f2942; padding-bottom: 16px; margin-bottom: 24px; }
+    .section-title { font-size: 1rem; font-weight: 700; color: #0f2942; border-left: 4px solid #0284c7; padding-left: 10px; margin: 26px 0 12px; }
+    .stat-box { background: #f1f5f9; border-radius: 8px; padding: 12px 14px; text-align: center; }
+    @media print {
+      body { background: #fff; }
+      .report-sheet { border: none; margin: 0; padding: 0; max-width: none; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="report-sheet">
+    <div class="d-flex justify-content-end gap-2 mb-3 no-print">
+      <button onclick="window.print()" class="btn btn-primary btn-sm">Print / Save as PDF</button>
+      <a href="{{ url_for('reports') }}" class="btn btn-outline-secondary btn-sm">Back to CyberShield</a>
+    </div>
+
+    <div class="report-header d-flex justify-content-between align-items-end">
+      <div>
+        <h1 class="h3 fw-bold mb-1" style="color: #0f2942;">CYBERSHIELD — Executive Security Report</h1>
+        <div class="text-muted small">Python-Based Cybersecurity Monitoring &amp; Threat Detection System</div>
+      </div>
+      <div class="text-end small">
+        <div><strong>Generated:</strong> {{ report_data.generated_at }}</div>
+        <div><strong>Posture Score:</strong> {{ report_data.posture_score }} / 100</div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-3"><div class="stat-box"><div class="small text-muted">Total Logins</div><div class="h4 fw-bold mb-0">{{ report_data.login_stats.total }}</div></div></div>
+      <div class="col-3"><div class="stat-box"><div class="small text-muted">Failed Logins</div><div class="h4 fw-bold text-danger mb-0">{{ report_data.login_stats.failed_count }}</div></div></div>
+      <div class="col-3"><div class="stat-box"><div class="small text-muted">High Log Events</div><div class="h4 fw-bold text-danger mb-0">{{ report_data.log_stats.high_count }}</div></div></div>
+      <div class="col-3"><div class="stat-box"><div class="small text-muted">Active Alerts</div><div class="h4 fw-bold text-warning mb-0">{{ report_data.alert_counts.high + report_data.alert_counts.medium + report_data.alert_counts.low }}</div></div></div>
+    </div>
+
+    <h2 class="section-title">1. Suspicious Activity &amp; Security Alerts</h2>
+    <table class="table table-sm table-bordered">
+      <thead class="table-light">
+        <tr><th>Risk</th><th>Rule</th><th>Target / IP</th><th>Status</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        {% for a in report_data.alerts %}
+          <tr>
+            <td><strong>{{ a.risk_level }}</strong></td>
+            <td>{{ a.rule_name }}</td>
+            <td style="font-family: Consolas, monospace;">{{ a.ip_or_target }}</td>
+            <td>{{ a.status }}</td>
+            <td class="small">{{ a.description }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="section-title">2. Top Offending Login IPs</h2>
+    <table class="table table-sm table-bordered">
+      <thead class="table-light">
+        <tr><th>IP Address</th><th>Failed Attempts</th><th>Last Seen</th></tr>
+      </thead>
+      <tbody>
+        {% for ip in report_data.top_ips %}
+          <tr>
+            <td style="font-family: Consolas, monospace;">{{ ip.ip_address }}</td>
+            <td>{{ ip.failed_attempts }}</td>
+            <td>{{ ip.last_seen }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="section-title">3. Recent Network Scans</h2>
+    <table class="table table-sm table-bordered">
+      <thead class="table-light">
+        <tr><th>Target Host</th><th>Resolved IP</th><th>Open Ports</th><th>Risk</th><th>Timestamp</th></tr>
+      </thead>
+      <tbody>
+        {% for s in report_data.scans %}
+          <tr>
+            <td>{{ s.target_host }}</td>
+            <td>{{ s.resolved_ip }}</td>
+            <td>{% for p in s.open_ports %}{{ p.port }}/{{ p.service }}{% if not loop.last %}, {% endif %}{% else %}None{% endfor %}</td>
+            <td>{{ s.risk_level }}</td>
+            <td>{{ s.timestamp }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="section-title">4. Recent Website Security Checks</h2>
+    <table class="table table-sm table-bordered">
+      <thead class="table-light">
+        <tr><th>URL</th><th>HTTPS</th><th>Status</th><th>Score / Grade</th><th>Missing Headers</th></tr>
+      </thead>
+      <tbody>
+        {% for c in report_data.checks %}
+          <tr>
+            <td class="small">{{ c.target_url }}</td>
+            <td>{{ 'Yes' if c.is_https else 'No' }}</td>
+            <td>{{ c.status_code or 'ERR' }}</td>
+            <td>{{ c.score }}/100 ({{ c.grade }})</td>
+            <td class="small">{{ c.missing_headers|join(', ') if c.missing_headers else 'None' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="text-muted small text-center mt-4 pt-3 border-top">
+      CyberShield — Generated for authorized security monitoring and educational demonstration.
+    </div>
+  </div>
+</body>
+</html>
