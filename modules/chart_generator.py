@@ -9,20 +9,6 @@ import tempfile
 from datetime import datetime, timedelta
 from typing import Any
 
-# Ensure Matplotlib writes its font cache to a writable directory on serverless platforms
-if not os.environ.get("MPLCONFIGDIR"):
-    _mpl_dir = os.path.join(tempfile.gettempdir(), "cybershield_matplotlib")
-    try:
-        os.makedirs(_mpl_dir, exist_ok=True)
-        os.environ["MPLCONFIGDIR"] = _mpl_dir
-    except OSError:
-        pass
-
-import matplotlib
-matplotlib.use("Agg")  # Thread-safe headless backend
-from matplotlib.figure import Figure
-import pandas as pd
-
 from database import get_connection
 
 BG_COLOR = "#111927"
@@ -36,11 +22,54 @@ RED = "#ef4444"
 INDIGO = "#818cf8"
 
 
-def _fig_to_base64(fig: Figure) -> str:
+def _load_plotting_libs():
+    """Lazy-import Matplotlib and Pandas so serverless cold starts stay fast."""
+    if not os.environ.get("MPLCONFIGDIR"):
+        mpl_dir = os.path.join(tempfile.gettempdir(), "cybershield_matplotlib")
+        try:
+            os.makedirs(mpl_dir, exist_ok=True)
+            os.environ["MPLCONFIGDIR"] = mpl_dir
+        except OSError:
+            pass
+
+    import matplotlib
+    matplotlib.use("Agg")  # Thread-safe headless backend
+    from matplotlib.figure import Figure
+    import pandas as pd
+    return Figure, pd
+
+
+def _fig_to_base64(fig: Any) -> str:
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=BG_COLOR)
     buf.seek(0)
-    return base64.b64encode(buf.read()).decode("ascii")
+    return "data:image/png;base64," + base64.b64encode(buf.read()).decode("ascii")
+
+
+def _fallback_svg(title: str, lines: list[str]) -> str:
+    """Render a clean dark-theme SVG fallback if Matplotlib is unavailable."""
+    y = 68
+    body_rows = []
+    for line in lines[:7]:
+        safe = (
+            str(line)
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        )
+        body_rows.append(
+            f'<text x="24" y="{y}" fill="{TEXT_COLOR}" font-family="Segoe UI, Arial, sans-serif" font-size="13">{safe}</text>'
+        )
+        y += 24
+    safe_title = title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220">'
+        f'<rect width="520" height="220" rx="8" fill="{BG_COLOR}"/>'
+        f'<text x="24" y="34" fill="{CYAN}" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold">{safe_title}</text>'
+        f'{"".join(body_rows)}'
+        f'</svg>'
+    )
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
 def _style_axes(ax: Any, title: str = "") -> None:
@@ -56,25 +85,68 @@ def _style_axes(ax: Any, title: str = "") -> None:
         ax.set_title(title, color="#f1f5f9", fontsize=10.5, fontweight="bold", pad=10, loc="left")
 
 
-def build_dashboard_charts() -> dict[str, str]:
-    """Generate all dashboard charts using Matplotlib + Pandas and return base64 PNGs."""
+def _build_fallback_charts() -> dict[str, str]:
+    """Generate lightweight SVG summaries using stdlib SQLite only."""
     conn = get_connection()
     try:
-        logins_df = pd.read_sql_query("SELECT timestamp, status, ip_address FROM login_events", conn)
-        alerts_df = pd.read_sql_query("SELECT risk_level, status FROM threat_alerts", conn)
-        logs_df = pd.read_sql_query("SELECT severity FROM security_logs", conn)
+        logins = conn.execute(
+            "SELECT status, COUNT(*) c FROM login_events GROUP BY status"
+        ).fetchall()
+        alerts = conn.execute(
+            "SELECT risk_level, COUNT(*) c FROM threat_alerts GROUP BY risk_level"
+        ).fetchall()
+        ips = conn.execute(
+            "SELECT ip_address, COUNT(*) c FROM login_events WHERE status='FAILED' GROUP BY ip_address ORDER BY c DESC LIMIT 5"
+        ).fetchall()
+        sevs = conn.execute(
+            "SELECT UPPER(severity) s, COUNT(*) c FROM security_logs GROUP BY UPPER(severity)"
+        ).fetchall()
     finally:
         conn.close()
 
     return {
-        "login_trend": _chart_login_trend(logins_df),
-        "risk_donut": _chart_risk_donut(alerts_df),
-        "top_ips": _chart_top_failed_ips(logins_df),
-        "log_severity": _chart_log_severity(logs_df),
+        "login_trend": _fallback_svg(
+            "Login Activity Summary",
+            [f"{r['status']}: {r['c']} events" for r in logins] or ["No login events yet"],
+        ),
+        "risk_donut": _fallback_svg(
+            "Alert Risk Distribution",
+            [f"{r['risk_level']}: {r['c']} alerts" for r in alerts] or ["No alerts detected"],
+        ),
+        "top_ips": _fallback_svg(
+            "Top Failed Login IPs",
+            [f"{r['ip_address']}: {r['c']} failed" for r in ips] or ["No failed login IPs"],
+        ),
+        "log_severity": _fallback_svg(
+            "Security Log Severity",
+            [f"{r['s']}: {r['c']} logs" for r in sevs] or ["No log entries yet"],
+        ),
     }
 
 
-def _chart_login_trend(df: pd.DataFrame) -> str:
+def build_dashboard_charts() -> dict[str, str]:
+    """Generate dashboard charts using Matplotlib + Pandas (with safe SVG fallback)."""
+    try:
+        Figure, pd = _load_plotting_libs()
+        conn = get_connection()
+        try:
+            logins_df = pd.read_sql_query("SELECT timestamp, status, ip_address FROM login_events", conn)
+            alerts_df = pd.read_sql_query("SELECT risk_level, status FROM threat_alerts", conn)
+            logs_df = pd.read_sql_query("SELECT severity FROM security_logs", conn)
+        finally:
+            conn.close()
+
+        return {
+            "login_trend": _chart_login_trend(Figure, logins_df),
+            "risk_donut": _chart_risk_donut(Figure, alerts_df),
+            "top_ips": _chart_top_failed_ips(Figure, pd, logins_df),
+            "log_severity": _chart_log_severity(Figure, logs_df),
+        }
+    except Exception:
+        return _build_fallback_charts()
+
+
+def _chart_login_trend(Figure: Any, df: Any) -> str:
     fig = Figure(figsize=(6.4, 2.9), facecolor=BG_COLOR)
     ax = fig.subplots()
     _style_axes(ax)
@@ -115,7 +187,7 @@ def _chart_login_trend(df: pd.DataFrame) -> str:
     return _fig_to_base64(fig)
 
 
-def _chart_risk_donut(df: pd.DataFrame) -> str:
+def _chart_risk_donut(Figure: Any, df: Any) -> str:
     fig = Figure(figsize=(3.8, 2.9), facecolor=BG_COLOR)
     ax = fig.subplots()
     ax.set_facecolor(BG_COLOR)
@@ -157,7 +229,7 @@ def _chart_risk_donut(df: pd.DataFrame) -> str:
     return _fig_to_base64(fig)
 
 
-def _chart_top_failed_ips(df: pd.DataFrame) -> str:
+def _chart_top_failed_ips(Figure: Any, pd: Any, df: Any) -> str:
     fig = Figure(figsize=(5.2, 2.7), facecolor=BG_COLOR)
     ax = fig.subplots()
     _style_axes(ax)
@@ -180,7 +252,7 @@ def _chart_top_failed_ips(df: pd.DataFrame) -> str:
     return _fig_to_base64(fig)
 
 
-def _chart_log_severity(df: pd.DataFrame) -> str:
+def _chart_log_severity(Figure: Any, df: Any) -> str:
     fig = Figure(figsize=(4.8, 2.7), facecolor=BG_COLOR)
     ax = fig.subplots()
     _style_axes(ax)

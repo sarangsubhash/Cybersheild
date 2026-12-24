@@ -88,7 +88,7 @@
         <h2 class="cyber-card-title"><i class="bi bi-bar-chart-line text-info"></i> 7-Day Login Activity (Success vs Failed)</h2>
         <span class="badge bg-secondary-subtle text-secondary-emphasis">Matplotlib</span>
       </div>
-      <img src="data:image/png;base64,{{ charts.login_trend }}" alt="Login Trend Chart" class="chart-img" />
+      <img src="{{ charts.login_trend }}" alt="Login Trend Chart" class="chart-img" />
     </div>
   </div>
   <div class="col-12 col-xl-4">
@@ -97,7 +97,7 @@
         <h2 class="cyber-card-title"><i class="bi bi-pie-chart text-warning"></i> Alert Risk Distribution</h2>
         <span class="badge bg-secondary-subtle text-secondary-emphasis">Matplotlib</span>
       </div>
-      <img src="data:image/png;base64,{{ charts.risk_donut }}" alt="Risk Distribution Donut Chart" class="chart-img" />
+      <img src="{{ charts.risk_donut }}" alt="Risk Distribution Donut Chart" class="chart-img" />
     </div>
   </div>
 </div>
@@ -110,7 +110,7 @@
         <h2 class="cyber-card-title"><i class="bi bi-geo-alt text-danger"></i> Top IPs by Failed Login Attempts</h2>
         <a href="{{ url_for('logins') }}" class="small text-info text-decoration-none">View all <i class="bi bi-arrow-right"></i></a>
       </div>
-      <img src="data:image/png;base64,{{ charts.top_ips }}" alt="Top Failed Login IPs" class="chart-img" />
+      <img src="{{ charts.top_ips }}" alt="Top Failed Login IPs" class="chart-img" />
     </div>
   </div>
   <div class="col-12 col-lg-6">
@@ -119,7 +119,7 @@
         <h2 class="cyber-card-title"><i class="bi bi-journal-code text-primary"></i> Security Log Severity Breakdown</h2>
         <a href="{{ url_for('logs') }}" class="small text-info text-decoration-none">Analyze <i class="bi bi-arrow-right"></i></a>
       </div>
-      <img src="data:image/png;base64,{{ charts.log_severity }}" alt="Log Severity Breakdown" class="chart-img" />
+      <img src="{{ charts.log_severity }}" alt="Log Severity Breakdown" class="chart-img" />
     </div>
   </div>
 </div>
