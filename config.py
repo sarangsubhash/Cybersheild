@@ -4,14 +4,53 @@ from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DB_PATH = Path(os.environ.get("CYBERSHIELD_DB_PATH", DATA_DIR / "cybershield.db"))
+
+def _is_serverless() -> bool:
+    return bool(
+        os.environ.get("VERCEL")
+        or os.environ.get("NOW_REGION")
+        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+        or os.environ.get("AWS_EXECUTION_ENV")
+    )
+
+
+def _resolve_data_dir() -> Path:
+    """Pick a writable data directory (uses /tmp on Vercel/serverless)."""
+    if _is_serverless():
+        tmp_dir = Path(tempfile.gettempdir()) / "cybershield_data"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        return tmp_dir
+
+    local_dir = BASE_DIR / "data"
+    try:
+        local_dir.mkdir(parents=True, exist_ok=True)
+        probe = local_dir / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return local_dir
+    except OSError:
+        tmp_dir = Path(tempfile.gettempdir()) / "cybershield_data"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        return tmp_dir
+
+
+DATA_DIR = _resolve_data_dir()
+DB_PATH = Path(os.environ.get("CYBERSHIELD_DB_PATH", str(DATA_DIR / "cybershield.db")))
 SECRET_KEY_FILE = DATA_DIR / ".secret_key"
+
+# Ensure Matplotlib uses a writable config/cache directory on serverless hosts
+if _is_serverless() or not os.environ.get("MPLCONFIGDIR"):
+    mpl_dir = Path(tempfile.gettempdir()) / "cybershield_matplotlib"
+    try:
+        mpl_dir.mkdir(parents=True, exist_ok=True)
+        os.environ.setdefault("MPLCONFIGDIR", str(mpl_dir))
+    except OSError:
+        pass
 
 
 def get_secret_key() -> str:

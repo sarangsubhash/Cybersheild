@@ -4,8 +4,19 @@ from __future__ import annotations
 
 import base64
 import io
+import os
+import tempfile
 from datetime import datetime, timedelta
 from typing import Any
+
+# Ensure Matplotlib writes its font cache to a writable directory on serverless platforms
+if not os.environ.get("MPLCONFIGDIR"):
+    _mpl_dir = os.path.join(tempfile.gettempdir(), "cybershield_matplotlib")
+    try:
+        os.makedirs(_mpl_dir, exist_ok=True)
+        os.environ["MPLCONFIGDIR"] = _mpl_dir
+    except OSError:
+        pass
 
 import matplotlib
 matplotlib.use("Agg")  # Thread-safe headless backend

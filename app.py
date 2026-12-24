@@ -24,6 +24,7 @@ from werkzeug.security import check_password_hash
 
 from config import (
     BASE_DIR,
+    DB_PATH,
     MAX_PORTS_PER_SCAN,
     MAX_UPLOAD_BYTES,
     PORT_PRESETS,
@@ -55,9 +56,23 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# Initialize SQLite database and evaluate initial seeded alerts
-init_db()
-run_detection_engine()
+_db_initialized = False
+
+
+def _ensure_db_ready() -> None:
+    """Initialize SQLite schema & demo data lazily (safe for Vercel /tmp cold starts)."""
+    global _db_initialized
+    if not _db_initialized or not DB_PATH.exists():
+        init_db()
+        run_detection_engine()
+        _db_initialized = True
+
+
+@app.before_request
+def before_request_init() -> None:
+    if request.path.startswith("/static/") or request.path == "/api/health":
+        return
+    _ensure_db_ready()
 
 
 def _get_csrf_token() -> str:
